@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>THE LAST CREW: EXTREME HORROR 3D</title>
+  <style>
+    :root { --red:#b61f2a; --amber:#d6b15b; --cyan:#86c8c4; --panel:rgba(8,12,14,.88); }
+    * { box-sizing:border-box; }
+    html,body { width:100%; height:100%; margin:0; overflow:hidden; background:#050707; color:#e9ece9; font-family:"Segoe UI",Arial,sans-serif; }
+    canvas { display:block; }
+    #game { position:fixed; inset:0; }
+    #vignette { position:fixed; inset:0; pointer-events:none; z-index:4; background:radial-gradient(circle at center,transparent 42%,rgba(0,0,0,.45) 78%,rgba(0,0,0,.92) 100%); }
+    #grain { position:fixed; inset:-50%; pointer-events:none; z-index:5; opacity:.055; animation:grain .18s steps(2) infinite; background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.8'/%3E%3C/svg%3E"); }
+    @keyframes grain { 0%{transform:translate(0,0)} 25%{transform:translate(3%,-2%)} 50%{transform:translate(-2%,3%)} 75%{transform:translate(2%,2%)} }
+    #hud { position:fixed; inset:0; z-index:8; pointer-events:none; }
+    #objective { position:absolute; left:28px; top:24px; border-left:2px solid var(--amber); padding:8px 12px; background:linear-gradient(90deg,rgba(5,8,8,.78),transparent); max-width:390px; text-shadow:0 2px 5px #000; }
+    #objective .tag { color:var(--amber); font-size:10px; letter-spacing:.24em; font-weight:800; }
+    #objective h2 { font-size:16px; margin:5px 0 3px; }
+    #objective p { margin:0; color:#bbc2be; font-size:12px; }
+    #status { position:absolute; left:28px; bottom:28px; display:flex; gap:8px; align-items:flex-end; }
+    .bar { width:170px; }
+    .bar label { display:block; font-size9px; letter-spacing:.15em; color:#adb6b0; margin-bottom:5px; }
+    .bar-track { height:5px; background:rgba(255,255,255,.12); }
+    #healthFill,#staminaFill { height:100%; transition:width .15s; }
+    #healthFill { background:#b84b43; width:100%; } #staminaFill { background:#b9c8a5; width:100%; }
+    #crosshair { position:absolute; left:50%; top:50%; width:5px; height:5px; border:1px solid rgba(220,255,226,.75); transform:translate(-50%,-50%); border-radius:50%; }
+    #interact { position:absolute; left:50%; bottom:23%; transform:translateX(-50%); background:rgba(4,7,7,.78); border:1px solid rgba(220,255,226,.18); padding:7px 12px; font-size12px; opacity:0; transition:.12s; }
+    #interact.show { opacity:1; }
+    #subtitle { position:absolute; left:50%; bottom:12%; transform:translateX(-50%); width:min(720px,80%); text-align:center; font-size15px; color:#f1eee6; text-shadow:0 2px 8px #000; }
+    #noise { position:absolute; right:28px; bottom:28px; width:90px; text-align:right; }
+    #noise .meter { display:inline-block; width:80px; height:3px; background:rgba(255,255,255,.12); margin-left:5px; }
+    #noiseFill { height:100%; width:10%; background:#9fae78; }
+    #flashDamage { position:fixed; inset:0; z-index:7; pointer-events:none; opacity:0; background:radial-gradient(circle,transparent 30%,rgba(180,20,25,.8)); transition:opacity .12s; }
+    #minimap { position:absolute; right:28px; top:24px; width:178px; height:178px; border:1px solid rgba(220,255,226,.16); border-radius:50%; background:rgba(4,7,7,.72); overflow:hidden; box-shadow:0 8px 25px rgba(0,0,0,.35); }
+    #minimapCanvas { width:178px; height:178px; }
+    #distanceHint { position:absolute; right:28px; top:210px; width:178px; text-align:center; font-size10px; letter-spacing:.12em; color:#9daaa4; text-shadow:0 2px 5px #000; }
+    #objectiveBeacon { position:absolute; left:50%; bottom:17%; transform:translateX(-50%); color:#d6b15b; font-size11px; letter-spacing:.12em; opacity:0; }
+    #objectiveBeacon.show { opacity:1; }
+    #jumpscare { position:fixed; inset:0; z-index:50; display:none; align-items:center; justify-content:center; overflow:hidden; background:#050000; }
+    #jumpscare.show { display:flex; animation:jumpscareFlash .08s steps(2) infinite; }
+    #jumpscareFace { width:min(78vw,720px); height:min(78vh,720px); border-radius:46% 54% 48% 52%; background:radial-gradient(circle at 50% 38%,#6b7470 0 4%,#111515 5% 12%,#020303 13% 20%,transparent 21%),radial-gradient(ellipse at 50% 55%,#030303 0 18%,#1a1d1c 19% 31%,#050606 32% 38%,#3d4743 39% 41%,#050606 42%); box-shadow:0 0 150px 40px #b10e16,inset 0 0 70px #000; transform:scale(1); animation:jumpscareLunge .55s ease-in forwards; filter:contrast(1.5); }
+    @keyframes jumpscareFlash { 0%,100%{background:#050000} 50%{background:#b20d16} }
+    @keyframes jumpscareLunge { 0%{transform:scale(.25) rotate(-8deg)} 35%{transform:scale(1.15) rotate(5deg)} 100%{transform:scale(2.5) rotate(-3deg)} }
+
+    #menu { position:fixed; inset:0; z-index:20; background:linear-gradient(90deg,rgba(3,5,5,.94) 0%,rgba(3,5,5,.74) 44%,rgba(3,5,5,.08) 100%),url("https://images.unsplash.com/photo-1446776811953-b23d57bd21aa?auto=format&fit=crop&w=1800&q=85") center/cover; }
+    #menu::after { content:""; position:absolute; inset:0; background:radial-gradient(circle at 70% 50%,transparent 0,rgba(0,0,0,.55) 100%); }
+    .menu-inner { position:absolute; z-index:2; left:7vw; top:50%; transform:translateY(-50%); width:420px; }
+    .game-title { font-size:52px; line-height:.88; letter-spacing:-3px; margin:0 0 18px; max-width:390px; }
+    .game-title span { color:var(--red); }
+    .subline { color:#8f9a94; font-size11px; letter-spacing:.32em; margin-bottom:36px; }
+    .menu-list { display:flex; flex-direction:column; width:260px; }
+    .menu-list button { height:46px; border:0; border-left:2px solid transparent; background:transparent; color:#abb3ae; text-align:left; padding:0 14px; font-size13px; letter-spacing:.08em; pointer-events:auto; }
+    .menu-list button:hover { color:white; border-left-color:var(--red); background:linear-gradient(90deg,rgba(182,31,42,.18),transparent); }
+    .menu-list button:disabled { opacity:.38; }
+    #menuFooter { position:absolute; bottom:22px; right:28px; z-index:3; color:#66706b; font-size10px; letter-spacing:.12em; }
+    #chapterModal { position:absolute; z-index:4; left:340px; top:50%; transform:translateY(-50%); width:330px; display:none; background:var(--panel); border:1px solid rgba(255,255,255,.08); padding:18px; }
+    #chapterModal.open { display:block; }
+    .chapter { width:100%; height:42px; margin:5px 0; border:1px solid rgba(255,255,255,.08); background:#101617; color:#ccd3cf; text-align:left; padding:0 12px; }
+    #settingsModal { position:absolute; z-index:4; right:7vw; top:50%; transform:translateY(-50%); width:390px; display:none; background:var(--panel); border:1px solid rgba(255,255,255,.08); padding:22px; }
+    #settingsModal.open { display:block; }
+    .setting { display:flex; justify-content:space-between; align-items:center; height:48px; border-bottom:1px solid rgba(255,255,255,.07); font-size13px; }
+    .setting select { background:#171d1e; color:white; border:1px solid #36403e; height:32px; padding:0 8px; }
+    .toggle { width:44px; height:24px; border-radius:20px; border:0; background:#3a4542; padding:3px; }
+    .toggle i { display:block; width:18px; height:18px; border-radius:50%; background:#abb7b2; transition:.2s; }
+    .toggle.on { background:#607d68; } .toggle.on i { transform:translateX(20px); background:#dce6dc; }
+    #pauseMenu,#endScreen { position:fixed; z-index:30; inset:0; display:none; align-items:center; justify-content:center; background:rgba(2,4,4,.82); backdrop-filter:blur(8px); }
+    #pauseMenu.open,#endScreen.open { display:flex; }
+    .center-panel { width:380px; text-align:center; border-top:1px solid rgba(255,255,255,.13); border-bottom:1px solid rgba(255,255,255,.13); padding:30px; background:rgba(8,12,12,.72); }
+    .center-panel h2 { font-size30px; letter-spacing:-1px; } .center-panel p { color:#9da7a2; font-size13px; }
+    .center-panel button { width:220px; height42px; margin:5px; border:1px solid rgba(255,255,255,.12); background:#151b1b; color:white; }
+    #loading { position:fixed; z-index:40; inset:0; display:none; background:#040606; align-items:center; justify-content:center; flex-direction:column; }
+    #loading.open { display:flex; } #loading h2 { font-size18px; letter-spacing:.2em; } #loadTrack { width:300px; height3px; background:#202725; } #loadFill { height100%; width:0; background:var(--red); transition:width .3s; }
+  </style>
+</head>
+<body>
+  <div id="game"></div>
+  <div id="vignette"></div><div id="grain"></div><div id="flashDamage"></div>
+  <div id="jumpscare"><div id="jumpscareFace"></div></div>
+  <div id="hud">
+    <div id="objective"><span class="tag">MISSÃO ATIVA</span><h2 id="objectiveTitle">Acordar a tripulação</h2><p id="objectiveText">Siga o marcador dourado até a sala de Administração e pressione E.</p></div>
+    <div id="crosshair"></div><div id="interact">[ E ] Interagir</div>
+    <div id="subtitle"></div>
+    <div id="status"><div class="bar"><label>SAÚDE</label><div class="bar-track"><div id="healthFill"></div></div></div><div class="bar"><label>FÔLEGO</label><div class="bar-track"><div id="staminaFill"></div></div></div></div>
+    <div id="noise"><span style="font-size9px;color:#8e9993">RUÍDO</span><span class="meter"><div id="noiseFill"></div></span></div>
+    <div id="minimap"><canvas id="minimapCanvas" width="178" height="178"></canvas></div>
+    <div id="distanceHint">TERMINAL // -- M</div>
+    <div id="objectiveBeacon">◆ OBJETIVO</div>
+  </div>
+
+  <div id="menu">
+    <div class="menu-inner">
+      <h1 class="game-title">THE LAST <span>CREW</span></h1>
+      <div class="subline">EXTREME HORROR 3D</div>
+      <div class="menu-list">
+        <button id="newGame">NOVO JOGO</button>
+        <button id="continueGame">CONTINUAR</button>
+        <button id="chapters">CAPÍTULOS</button>
+        <button id="settings">CONFIGURAÇÕES</button>
+        <button id="quit">SAIR</button>
+      </div>
+    </div>
+    <div id="chapterModal"><h3 style="margin:0 0 12px">CAPÍTULOS</h3><button class="chapter" data-chapter="0">I. O ACORDAR</button><button class="chapter" data-chapter="1">II. ECO NO REATOR</button><button class="chapter" data-chapter="2">III. A ENTIDADE</button><button class="chapter" data-chapter="3">IV. SEM VOLTA</button></div>
+    <div id="settingsModal">
+      <h3 style="margin:0 0 8px">CONFIGURAÇÕES</h3>
+      <div class="setting"><span>Qualidade gráfica</span><select id="quality"><option value="high">Alta</option><option value="medium" selected>Média</option><option value="low">Baixa</option></select></div>
+      <div class="setting"><span>Som ambiente</span><button class="toggle on" id="soundToggle"><i></i></button></div>
+      <div class="setting"><span>Silhuetas</span><button class="toggle on" id="flashToggle"><i></i></button></div>
+      <button class="menu-list" id="closeSettings" style="margin-top:14px;border:1px solid #333;width:100%">FECHAR</button>
+    </div>
+    <div id="menuFooter">ORION STATION // CARGO RECORD 0451 // SINGLE PLAYER</div>
+  </div>
+
+  <div id="pauseMenu"><div class="center-panel"><h2>PAUSADO</h2><p>A transmissão automática está ativa.</p><button id="resume">RETOMAR</button><button id="pauseSettings">CONFIGURAÇÕES</button><button id="saveExit">SALVAR E SAIR</button></div></div>
+  <div id="endScreen"><div class="center-panel"><h2 id="endTitle">TRANSMISSÃO PERDIDA</h2><p id="endText"></p><button id="returnMenu">MENU PRINCIPAL</button></div></div>
+  <div id="loading"><h2>RECONECTANDO À ORION</h2><div id="loadTrack"><div id="loadFill"></div></div></div>
+
+  <script type="module">
+    import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
+
+    const $ = id => document.getElementById(id);
+    let scene,camera,renderer,clock;
+    let started=false,paused=false,chapter=0,health=100,stamina=100;
+    let keys={},velocity=new THREE.Vector3(),yaw=0,pitch=0,crouched=false,flashlight;
+    let creatures=[],crew=[],missions=[],interactables=[],lights=[];
+    let player={pos:new THREE.Vector3(0,1.7,20),fov:70};
+    let impostor=null,objectiveIndex=0,power=true,breathing=0,randomTimer=15;
+    let audioCtx=null,ambientGain=null,noiseGain=null;
+    let saveData=JSON.parse(localStorage.getItem("lastCrewSave")||"null");
+
+    const names=["MIRA VALE","DR. ELIAS","JUNO PARK","TOMÁS REED","NORA SANTOS"];
+    const personality=["cautelosa","científica","jovem e impulsiva","disciplinado","quieta e observadora"];
+
+    function initAudio(){
+      if(audioCtx)return;
+      audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+      ambientGain=audioCtx.createGain();ambientGain.gain.value=.025;ambientGain.connect(audioCtx.destination);
+      const osc=audioCtx.createOscillator(),filter=audioCtx.createBiquadFilter();
+      osc.type="sawtooth";osc.frequency.value=43;filter.type="lowpass";filter.frequency.value=110;
+      osc.connect(filter);filter.connect(ambientGain);osc.start();
+    }
+    function tone(freq=80,duration=.3,gain=.08){
+      if(!audioCtx)return;
+      const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type="sine";o.frequency.value=freq;
+      g.gain.setValueAtTime(gain,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+duration);
+      o.connect(g);g.connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+duration);
+    }
+    function subtitle(text,seconds=4){$("subtitle").textContent=text;clearTimeout(subtitle.timer);subtitle.timer=setTimeout(()=>{$("subtitle").textContent=""},seconds*1000)}
+
+    function init(){
+      scene=new THREE.Scene();
+      scene.background=new THREE.Color(0x090d0d);scene.fog=new THREE.FogExp2(0x090d0d,.018);
+      camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.05,200);
+      renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:"high-performance"});
+      renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);
+      renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+      renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.72;
+      camera.rotation.order="YXZ";
+      $("game").appendChild(renderer.domElement);
+      clock=new THREE.Clock();buildStation();createCrew();createCreature();
+      buildMissionObjects();
+      window.addEventListener("resize",resize);document.addEventListener("mousemove",mouseLook);
+      document.addEventListener("pointerlockchange",()=>{if(started&&!document.pointerLockElement&&document.getElementById("endScreen").className!=="open")paused=true,$("pauseMenu").classList.add("open")});
+      document.addEventListener("keydown",keyDown);document.addEventListener("keyup",e=>keys[e.code]=false);
+      renderer.domElement.addEventListener("click",()=>{if(started&&!paused)renderer.domElement.requestPointerLock()});
+      animate();
+    }
+
+    function mat(color,rough=.7,metal=.15){
+      return new THREE.MeshStandardMaterial({color,roughness:rough,metalness:metal});
+    }
+    function box(name,w,h,d,x,y,z,material,cast=true){
+      const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material||mat(0x303737));m.name=name;m.position.set(x,y,z);m.castShadow=cast;m.receiveShadow=true;scene.add(m);return m;
+    }
+    function buildStation(){
+      const floorMat=mat(0x252b2a,.58,.38),wallMat=mat(0x4b5351,.82,.12),darkMat=mat(0x171b1b,.7,.35);
+      box("chao",120,.25,120,0,-.12,0,floorMat,false);
+      box("teto",120,.25,120,0,5,0,darkMat,false);
+      const walls=[
+        [120,5,.35,0,2.5,-60],[120,5,.35,0,2.5,60],
+        [.35,5,48,-60,2.5,-36],[.35,5,48,-60,2.5,36],
+        [.35,5,48,60,2.5,-36],[.35,5,48,60,2.5,36]
+      ];
+      walls.forEach(v=>box("parede",v[0],v[1],v[2],v[3],v[4],v[5],wallMat));
+      [-48,-32,-16,0,16,32,48].forEach(z=>{
+        box("painel",.09,3.4,7,59.7,2.3,z,mat(0x2b3332,.55,.5));
+        for(let x=-56;x<58;x+=8){box("sinal",.04,.12,2,x,4.72,z,mat(0x4e5a55,.3,.6));}
+      });
+      // Os setores continuam conectados por corredores amplos; o mapa não possui paredes internas bloqueando o progresso.
+      sectors.forEach(s=>buildSector(s));
+      addLights();
+      flashlight=new THREE.SpotLight(0xcde9df,42,34,Math.PI/5.2,.68,1.15);
+      flashlight.position.copy(player.pos);
+      flashlight.target=new THREE.Object3D();
+      flashlight.castShadow=true;
+      flashlight.shadow.mapSize.set(512,512);
+      flashlight.visible=true;
+      scene.add(flashlight);
+      scene.add(flashlight.target);
+      scene.add(camera);
+    }
+    const sectors=[
+      {name:"LABORATÓRIO",x:-25,z:-24,c:0x283638},
+      {name:"ENFERMARIA",x:-25,z:24,c:0x343936},
+      {name:"REFEITÓRIO",x:25,z:-24,c:0x39382f},
+      {name:"ADMINISTRAÇÃO",x:25,z:24,c:0x302f38},
+      {name:"REATOR",x:0,z:-36,c:0x43312f},
+      {name:"SEGURANÇA",x:-36,z:0,c:0x30373a},
+      {name:"DEPÓSITO",x:36,z:0,c:0x39382f},
+      {name:"DUTO DE VENTILAÇÃO",x:-48,z:-48,c:0x202828},
+      {name:"SETOR ABANDONADO",x:48,z:-48,c:0x282525},
+      {name:"CORREDOR SECRETO",x:48,z:48,c:0x252b29},
+      {name:"INFRAESTRUTURA",x:-48,z:48,c:0x2d2d28}
+    ];
+    function buildSector(s){
+      const w=13,d=13;
+      box(s.name,w,.18,d,s.x,.02,s.z,mat(s.c,.75,.25));
+      box("texto",.05,.8,5,s.x-w/2+.01,2.4,s.z,mat(0x1a2020,.5,.4));
+      // room identity signs
+      box("porta",.12,3.2,5,s.x+(s.x<0?w/2:-w/2),1.6,s.z,mat(0x202626,.5,.5));
+      // furniture
+      if(s.name==="LABORATÓRIO"||s.name==="ENFERMARIA"){
+        box("mesa",5,.9,2,s.x,1.45,s.z,mat(0x69716d,.4,.55));
+        for(let i=-1;i<=1;i++)box("equipamento",1.2,.8,.8,s.x+i*1.7,2.1,s.z,mat(0x141919,.25,.7));
+      }else if(s.name==="REFEITÓRIO"){
+        box("mesa",7,.12,3,s.x,1.3,s.z,mat(0x6a604b,.55,.15));
+        [-3,3].forEach(dx=>box("banco",6,.7,.5,s.x+dx*.15,.85,s.z+3,mat(0x323936,.7,.2)));
+      }else if(s.name==="REATOR"){
+        const core=new THREE.Mesh(new THREE.CylinderGeometry(2.2,2.2,3.8,24),mat(0x384747,.18,.7));core.position.set(s.x,1.9,s.z);core.castShadow=true;core.receiveShadow=true;scene.add(core);
+        const glow=new THREE.PointLight(0x62b7a2,5,18);glow.position.set(s.x,2.4,s.z);scene.add(glow);lights.push(glow);
+      }else if(s.name==="ADMINISTRAÇÃO"){
+        box("mesa_admin",8,.12,3,s.x,1.18,s.z,mat(0x53504a,.65,.25));
+        box("cadeira_admin",1.2,1.5,1.2,s.x,1.05,s.z+3,mat(0x242a29,.7,.15));
+        box("painel_admin",5.5,2.4,.18,s.x,2.1,s.z-5.8,mat(0x151c1c,.35,.65));
+      }else if(s.name==="LABORATÓRIO"){
+        box("mesa_isolamento",6,.12,2.5,s.x,1.1,s.z+4,mat(0x69716d,.4,.55));
+      }else{
+        box("armário",3,2.8,.8,s.x,1.4,s.z,mat(0x353d3a,.7,.35));
+      }
+    }
+    function addLights(){
+      sectors.forEach((s,i)=>{
+        const pl=new THREE.PointLight(i%3===0?0xff4b40:0xbfd1c8,i%3===0?2.2:3.6,12,2);pl.position.set(s.x,4.3,s.z);pl.castShadow=i<3;scene.add(pl);lights.push(pl);
+      });
+      const hemi=new THREE.HemisphereLight(0x93aaa4,0x171919,.24);scene.add(hemi);
+    }
+    function createCrew(){
+      names.forEach((name,i)=>{
+        const g=new THREE.Group();
+        const body=new THREE.Mesh(new THREE.CapsuleGeometry(.38,1.15,4,8),mat(i===0?0x6d7470:0x596563,.65,.18));body.position.y=1.05;body.castShadow=true;g.add(body);
+        const head=new THREE.Mesh(new THREE.SphereGeometry(.28,16,12),mat(0x9a8171,.6,.05));head.position.y=2.05;head.castShadow=true;g.add(head);
+        const spots=[[-26,-18],[-22,18],[25,-18],[30,20],[0,-34]];
+        g.position.set(spots[i][0],0,spots[i][1]);g.name=name;scene.add(g);
+        crew.push({mesh:g,name,trait:personality[i],target:g.position.clone(),state:"tarefa",fear:0,suspicion:i===0?18:Math.random()*12,wait:Math.random()*6,alive:true});
+      });
+      impostor=crew[Math.floor(Math.random()*crew.length)];
+    }
+    function createCreature(){
+      const g=new THREE.Group();
+      const skin=mat(0x171b1a,.32,.1);
+      const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.65,2.2,6,12),skin);torso.position.y=1.8;torso.scale.set(.7,1, .5);g.add(torso);
+      for(let i=-1;i<=1;i+=2){const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.14,2.4,5,8),skin);arm.position.set(i*.72,1.7,0);arm.rotation.z=i*.24;g.add(arm)}
+      const head=new THREE.Mesh(new THREE.SphereGeometry(.45,12,10),mat(0x0b0d0d,.2,.1));head.position.y=3.45;g.add(head);
+      g.position.set(38,0,-38);g.visible=false;scene.add(g);creatures.push({mesh:g,active:false,phase:0});
+    }
+
+    missions=[
+      {title:"Acordar a tripulação",text:"Vá ao terminal de Administração.",pos:new THREE.Vector3(25,1,24),type:"terminal"},
+      {title:"Restaurar o reator",text:"Encontre o núcleo no setor Reator.",pos:new THREE.Vector3(0,1,-36),type:"reactor"},
+      {title:"Recolher evidências",text:"Investigue os cadáveres no laboratório.",pos:new THREE.Vector3(-25,1,-24),type:"evidence"},
+      {title:"Identificar o impostor",text:"Use o terminal de Segurança e selecione o suspeito.",pos:new THREE.Vector3(-36,1,0),type:"security"},
+      {title:"Escapar da estação",text:"Ative a cápsula no setor de Depósito.",pos:new THREE.Vector3(36,1,0),type:"escape"}
+    ];
+    function buildMissionObjects(){
+      missions.forEach((m,i)=>{
+        const terminalMaterial=mat(i===0?0x74a9a0:i===1?0x8f4d43:0x66766f,.25,.7);
+        terminalMaterial.emissive=new THREE.Color(i===0?0x2fbda4:i===1?0x7d1f18:0x4b7568);
+        terminalMaterial.emissiveIntensity=i===0?1.4:.5;
+        let mesh=box("interativo",1.2,1.8,.32,m.pos.x,m.pos.y+0.9,m.pos.z,terminalMaterial);
+        mesh.userData.mission=i;interactables.push(mesh);
+        const beacon=new THREE.PointLight(i===0?0x62dfcb:0x9b9f63, i===0?4:2,7);
+        beacon.position.set(m.pos.x,m.pos.y+1.5,m.pos.z);
+        scene.add(beacon);lights.push(beacon);
+      });
+    }
+    function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)}
+    function mouseLook(e){
+      if(!started||paused||document.pointerLockElement!==renderer.domElement)return;
+      const sensitivity=0.0022;
+      yaw-=e.movementX*sensitivity;
+      pitch-=e.movementY*sensitivity;
+      pitch=Math.max(-1.35,Math.min(1.35,pitch));
+      camera.rotation.set(pitch,yaw,0,"YXZ");
+    }
+    function keyDown(e){
+      keys[e.code]=true;
+      if(e.code==="KeyC")crouched=!crouched;
+      if(e.code==="KeyF"&&flashlight){flashlight.visible=!flashlight.visible;subtitle(flashlight.visible?"Lanterna ligada":"Lanterna desligada",2);tone(220,.05,.04)}
+      if(e.code==="KeyE")interact();
+      if(e.code==="Escape"&&started){paused=!paused;$("pauseMenu").classList.toggle("open",paused);if(!paused)renderer.domElement.requestPointerLock()}
+    }
+    function interact(){
+      const m=missions[objectiveIndex];if(!m)return;
+      if(player.pos.distanceTo(m.pos)<3.2){
+        if(m.type==="security"){
+          const choice=prompt("Quem é o impostor?\n"+crew.filter(c=>c.alive).map((c,i)=>i+" - "+c.name).join("\n"));
+          if(choice!==null){
+            const chosen=crew.filter(c=>c.alive)[parseInt(choice)];
+            if(chosen===impostor)completeMission();else{health-=18;damaged();subtitle("O impostor sabe que você suspeita. A defesa foi acionada.",5);tone(55,.8,.12)}
+          }
+        }else if(m.type==="escape"){
+          endGame(chosenEscape()); 
+        }else completeMission();
+      }
+    }
+    function completeMission(){
+      objectiveIndex++;tone(220,.2,.07);setTimeout(()=>tone(330,.25,.05),180);
+      if(objectiveIndex>=missions.length)return;
+      const m=missions[objectiveIndex];$("objectiveTitle").textContent=m.title;$("objectiveText").textContent=m.text;
+      subtitle(["Comando reconhecido.","Um eco respondeu ao seu comando.","A energia voltou por três segundos.","Isso não estava no relatório.","Não confie em quem está perto da porta."][objectiveIndex],4);
+      if(objectiveIndex===1)sabotage();
+      if(objectiveIndex===3){subtitle("A tripulação está alterada. Uma delas está mentindo.",5);crew.forEach(c=>c.suspicion+=Math.random()*25)}
+    }
+    function chosenEscape(){return health>30?"FINAL 1 // SOBREVIVENTE":"FINAL 2 // ÚLTIMO ACORDO"}
+    function endGame(title){
+      started=false;paused=true;document.exitPointerLock();
+      $("endTitle").textContent=title;
+      $("endText").textContent=title.includes("1")?"Você escapou da Orion. A transmissão foi interrompida, mas uma voz conhecida respira no fundo da gravação.":"Você ativou a cápsula, mas a entidade saiu com você.";
+      $("endScreen").classList.add("open");
+    }
+    function sabotage(){
+      power=false;lights.forEach(l=>l.intensity*=.15);
+      subtitle("ALARME: QUEDA DE ENERGIA NO SETOR 3",5);tone(95,.7,.09);
+      setTimeout(()=>{power=true;lights.forEach((l,i)=>l.intensity=i%2?3.6:2.2);subtitle("Reator instável. Permanência recomendada.",4)},15000);
+    }
+    function damaged(){ $("flashDamage").style.opacity=.9;setTimeout(()=>$("flashDamage").style.opacity=0,180);$("healthFill").style.width=health+"%" }
+    function jumpscare(){
+      if($("jumpscare").classList.contains("show"))return;
+      $("jumpscare").classList.add("show");
+      tone(28,1.1,.32);
+      setTimeout(()=>tone(180,.35,.22),55);
+      setTimeout(()=>{
+        $("jumpscare").classList.remove("show");
+        health-=28;
+        damaged();
+        if(health<=0)endGame("FINAL // PERDIDO NA ESTAÇÃO");
+      },720);
+    }
+    function updateMinimap(){
+      const canvas=$("minimapCanvas");const ctx=canvas.getContext("2d");const cx=89,cy=89,scale=1.35;
+      ctx.clearRect(0,0,178,178);
+      ctx.save();ctx.beginPath();ctx.arc(cx,cy,82,0,Math.PI*2);ctx.clip();
+      ctx.fillStyle="rgba(12,18,17,.96)";ctx.fillRect(0,0,178,178);
+      ctx.strokeStyle="rgba(144,163,155,.22)";ctx.lineWidth=1;
+      for(let i=-60;i<=60;i+=12){ctx.beginPath();ctx.moveTo(cx+i*scale,7);ctx.lineTo(cx+i*scale,171);ctx.stroke();ctx.beginPath();ctx.moveTo(7,cy+i*scale);ctx.lineTo(171,cy+i*scale);ctx.stroke()}
+      ctx.fillStyle="rgba(153,178,169,.25)";
+      sectors.forEach(s=>ctx.fillRect(cx+(s.x-7)*scale,cy+(s.z-7)*scale,14*scale,14*scale));
+      crew.forEach(c=>{if(c.alive){ctx.beginPath();ctx.fillStyle=c===impostor?"#c4a64b":"#90aaa1";ctx.arc(cx+c.mesh.position.x*scale,cy+c.mesh.position.z*scale,2.4,0,Math.PI*2);ctx.fill()}});
+      if(missions[objectiveIndex]){
+        const objective=missions[objectiveIndex].pos;
+        ctx.beginPath();ctx.fillStyle="#e0b85d";ctx.arc(cx+objective.x*scale,cy+objective.z*scale,5,0,Math.PI*2);ctx.fill();
+        ctx.strokeStyle="#e0b85d";ctx.lineWidth=1;ctx.beginPath();ctx.arc(cx+objective.x*scale,cy+objective.z*scale,8+Math.sin(performance.now()/180)*2,0,Math.PI*2);ctx.stroke();
+      }
+      ctx.beginPath();ctx.fillStyle="#e6efe8";ctx.arc(cx+player.pos.x*scale,cy+player.pos.z*scale,4,0,Math.PI*2);ctx.fill();
+      ctx.beginPath();ctx.moveTo(cx+player.pos.x*scale,cy+player.pos.z*scale);ctx.lineTo(cx+(player.pos.x-Math.sin(yaw)*8)*scale,cy+(player.pos.z-Math.cos(yaw)*8)*scale);ctx.strokeStyle="#e6efe8";ctx.lineWidth=2;ctx.stroke();
+      ctx.restore();
+    }
+    function updatePlayer(dt){
+      const speed=crouched?2:3.2*(keys.ShiftLeft&&stamina>0?1.75:1);
+      const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
+      velocity.set(0,0,0);
+      if(keys.KeyW)velocity.add(forward);if(keys.KeyS)velocity.sub(forward);if(keys.KeyD)velocity.add(right);if(keys.KeyA)velocity.sub(right);
+      if(velocity.lengthSq()){velocity.normalize().multiplyScalar(speed*dt);const next=player.pos.clone().add(velocity);if(Math.abs(next.x)<58&&Math.abs(next.z)<58)player.pos.copy(next);stamina-=keys.ShiftLeft?18*dt:0}else stamina+=10*dt;
+      stamina=Math.max(0,Math.min(100,stamina));$("staminaFill").style.width=stamina+"%";
+      breathing+=dt*(keys.ShiftLeft?5:2);
+      const bob=velocity.lengthSq()?Math.sin(breathing*3)*.018:0;
+      const targetHeight=crouched?1.05:1.7;player.pos.y+= (targetHeight-player.pos.y)*Math.min(1,dt*8);
+      camera.position.copy(player.pos);camera.position.y+=bob;
+      camera.fov+=((keys.ShiftLeft&&stamina>0?76:70)-camera.fov)*dt*4;camera.updateProjectionMatrix();
+      if(flashlight){
+        flashlight.position.copy(camera.position);
+        const direction=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion);
+        flashlight.target.position.copy(camera.position).add(direction.multiplyScalar(12));
+        flashlight.target.updateMatrixWorld();
+      }
+      if(missions[objectiveIndex]){
+        const missionDistance=player.pos.distanceTo(missions[objectiveIndex].pos);
+        $("distanceHint").textContent=missions[objectiveIndex].title.toUpperCase()+" // "+Math.max(0,Math.round(missionDistance))+" M";
+        $("objectiveBeacon").classList.toggle("show",missionDistance<18);
+      }
+      let nearest=null,dist=3.2;
+      interactables.forEach(o=>{const d=player.pos.distanceTo(o.position);if(d<dist&&o.userData.mission===objectiveIndex){nearest=o;dist=d}});
+      $("interact").classList.toggle("show",!!nearest);
+      $("noiseFill").style.width=(velocity.lengthSq()?75:10)+"%";
+    }
+    function updateCrew(dt){
+      crew.forEach((c,i)=>{
+        if(!c.alive)return;c.wait-=dt;
+        if(c.wait<=0){
+          c.wait=4+Math.random()*8;
+          c.target.set(-34+Math.random()*68,0,-34+Math.random()*68);
+        }
+        const d=c.target.clone().sub(c.mesh.position);d.y=0;
+        if(d.length()>1.2){d.normalize();c.mesh.position.addScaledVector(d,dt*(c===impostor&&power?1.1:.72));c.mesh.lookAt(c.target)}
+        c.fear+=((player.pos.distanceTo(c.mesh.position)<5?1:0)-c.fear)*dt*.8;
+        if(i===0&&objectiveIndex>=2&&Math.random()<.001)subtitle("Mira: "+["O reator acabou de dizer meu nome.","Vi Elias fechar uma porta com a mão.","Ninguém responde no canal seis.","Não confie no escuro.","A Nora está contando tripulantes que não existem."][Math.floor(Math.random()*5)],5);
+      });
+    }
+    function updateCreature(dt){
+      if(!started)return;randomTimer-=dt;
+      if(randomTimer<0){
+        randomTimer=12+Math.random()*18;
+        const c=creatures[0];
+        if(!c.active&&objectiveIndex>1){c.active=true;c.phase=0;c.mesh.visible=true;c.mesh.position.set(player.pos.x+(Math.random()>.5?12:-12),0,player.pos.z+(Math.random()>.5?12:-12));subtitle("…",3);tone(38,1.2,.14)}
+      }
+      const c=creatures[0];if(c&&c.active){
+        c.phase+=dt;const dir=player.pos.clone().sub(c.mesh.position);dir.y=0;if(dir.length()>1.4){dir.normalize();c.mesh.position.addScaledVector(dir,dt*(c.phase>8?3.8:2.1));c.mesh.lookAt(player.pos)}
+        if(c.mesh.position.distanceTo(player.pos)<1.5){jumpscare();c.mesh.position.set(58,0,-58)}
+        if(c.phase>18||health<=0){c.active=false;c.mesh.visible=false;if(health<=0)endGame("FINAL // PERDIDO NA ESTAÇÃO")}
+      }
+    }
+    function updateRandomEvents(dt){
+      if(!started||objectiveIndex<1)return;
+      if(Math.random()<dt*.025){
+        const p=crew[Math.floor(Math.random()*crew.length)];
+        if(p&&p.alive)subtitle(p.name+": "+["Você ouviu isso?","Não abra aquela porta.","Minha lanterna viu alguém atrás de você.","O canal está morto.","Estamos sozinhos. Não estamos?"][Math.floor(Math.random()*5)],4);
+      }
+    }
+    function animate(){
+      requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05);
+      if(started&&!paused){updatePlayer(dt);updateCrew(dt);updateCreature(dt);updateRandomEvents(dt)}
+      if(started)updateMinimap();
+      if(power){const t=clock.elapsedTime;lights.forEach((l,i)=>l.intensity+=( (i%3===0?2.1:3.5)+(Math.sin(t*11+i)*.08)-l.intensity)*.08)}
+      renderer.render(scene,camera);
+    }
+
+    function loading(mode, selectedChapter){
+      $("loading").classList.add("open");let p=0;
+      const iv=setInterval(()=>{p+=10+Math.random()*18;$("loadFill").style.width=Math.min(p,100)+"%";if(p>=100){clearInterval(iv);setTimeout(()=>{$("loading").classList.remove("open");beginGame(mode,selectedChapter)},260)}},120);
+    }
+    function beginGame(mode, selectedChapter){
+      $("menu").style.display="none";started=true;paused=false;health=100;stamina=100;objectiveIndex=0;
+      if(mode==="continue"&&saveData&&typeof saveData.chapter==="number")objectiveIndex=Math.min(saveData.chapter,missions.length-1);
+      if(mode==="chapter")objectiveIndex=Math.min(selectedChapter||0,missions.length-1);
+      const m=missions[objectiveIndex];$("objectiveTitle").textContent=m.title;$("objectiveText").textContent=m.text;
+      player.pos.set(0,1.7,20);camera.position.copy(player.pos);yaw=0;pitch=0;
+      initAudio();renderer.domElement.requestPointerLock();
+      subtitle("A Orion perdeu o sinal há dezessete dias. O restante cabe a você.",7);
+    }
+    function save(){localStorage.setItem("lastCrewSave",JSON.stringify({chapter:objectiveIndex,health}));subtitle("Progresso salvo",2)}
+
+    init();
+
+    $("newGame").onclick=()=>loading("new",0);
+    $("continueGame").disabled=!saveData;
+    $("continueGame").onclick=()=>loading("continue",0);
+    $("chapters").onclick=()=>{$("chapterModal").classList.toggle("open");$("settingsModal").classList.remove("open")};
+    $("settings").onclick=()=>{$("settingsModal").classList.toggle("open");$("chapterModal").classList.remove("open")};
+    $("closeSettings").onclick=()=>{$("settingsModal").classList.remove("open")};
+    document.querySelectorAll(".chapter").forEach(b=>b.onclick=()=>{chapter=+b.dataset.chapter;$("chapterModal").classList.remove("open");loading("chapter",chapter)});
+    $("quit").onclick=()=>window.close();
+    $("resume").onclick=()=>{$("pauseMenu").classList.remove("open");paused=false;renderer.domElement.requestPointerLock()};
+    $("pauseSettings").onclick=()=>{$("pauseMenu").classList.remove("open");paused=false;$("menu").style.display="block";$("settingsModal").classList.add("open")};
+    $("saveExit").onclick=()=>{save();location.reload()};
+    $("returnMenu").onclick=()=>location.reload();
+    ["soundToggle","flashToggle"].forEach(id=>$(id).onclick=()=>$(id).classList.toggle("on"));
+    $("quality").onchange=e=>{
+      const q=e.target.value;renderer.setPixelRatio(q==="high"?1.7:q==="medium"?1.2:.8);renderer.shadowMap.enabled=q!=="low";scene.fog.density=q==="low"?.028:.018;
+    };
+  </script>
+</body>
+</html>
